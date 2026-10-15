@@ -243,40 +243,63 @@ def money_values(line: str) -> list[str]:
     return MONEY_RE.findall(line)
 
 
+def money_values_without_vat(text: str) -> list[str]:
+    """Возвращает денежные значения, не относящиеся к НДС."""
+    result: list[str] = []
+    for match in MONEY_RE.finditer(text):
+        # В назначении платежа НДС обычно записан как
+        # «В т.ч. НДС (5%) 225-05». Такое значение не является суммой
+        # платежного поручения и не должно участвовать в резервном поиске.
+        context = text[max(0, match.start() - 40) : match.start()]
+        if re.search(r"\bНДС\b[^\d]{0,12}(?:\(\d+(?:[.,]\d+)?%\)\s*)?$", context, flags=re.IGNORECASE):
+            continue
+        result.append(match.group(0))
+    return result
+
+
 def extract_amount(lines: list[str], text: str) -> str:
     """
     Извлекает сумму из поля платежа, а не из текста назначения.
     Это важно для документов, где в назначении указана другая сумма.
     """
+    # PyMuPDF иногда разделяет копейки переносом строки («4726-\n00»),
+    # а само значение поля может оказаться в конце извлеченного текста.
+    # Сначала ищем явно подписанную сумму во всем документе. При этом
+    # «Сумма прописью» не считается числовым полем.
+    joined_money = re.sub(r"(?<=\d)([-,.])\s*\r?\n\s*(?=\d{2}\b)", r"\1", text)
+    labeled_amount_re = re.compile(
+        r"\bСумма(?!\s+прописью)\s*:?\s*(" + MONEY_RE.pattern + r")",
+        flags=re.IGNORECASE,
+    )
+    labeled_match = labeled_amount_re.search(joined_money)
+    if labeled_match:
+        return labeled_match.group(1)
+
     # В большинстве PDF Сбера в этом сценарии встречается такая структура:
     # строка 'Плательщик', затем сумма в нескольких следующих строках.
     for i, line in enumerate(lines):
         if line.lower() == "плательщик":
-            for candidate in lines[i + 1 : i + 8]:
-                if is_money(candidate):
-                    return candidate
-                vals = money_values(candidate)
-                if vals:
-                    return vals[0]
+            vals = money_values_without_vat("\n".join(lines[i + 1 : i + 8]))
+            if vals:
+                return vals[0]
 
     # В некоторых PDF Т-Банка подпись поля 'Сумма' находится рядом с числовым значением.
     for i, line in enumerate(lines):
         if line.lower() == "сумма":
-            for candidate in lines[i : i + 8]:
-                if is_money(candidate):
-                    return candidate
-                vals = money_values(candidate)
-                if vals:
-                    return vals[0]
+            vals = money_values_without_vat("\n".join(lines[i : i + 8]))
+            if vals:
+                return vals[0]
 
     # Более безопасный резервный вариант: все значения, похожие на суммы, до раздела назначения.
     before_purpose = re.split(r"Назначение|Оплата\s+по|Личные\s+средства", text, maxsplit=1, flags=re.IGNORECASE)[0]
-    vals = MONEY_RE.findall(before_purpose)
+    vals = money_values_without_vat(before_purpose)
     if vals:
         return vals[-1]
 
-    # Последний резервный вариант: берем первое денежное значение в документе.
-    vals = MONEY_RE.findall(text)
+    # Последний резервный вариант: берем первое денежное значение, которое
+    # не подписано как НДС. В некоторых PDF формальное поле суммы извлекается
+    # после назначения платежа, хотя визуально находится выше него.
+    vals = money_values_without_vat(joined_money)
     if vals:
         return vals[0]
 

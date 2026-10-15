@@ -1,6 +1,6 @@
 import unittest
 
-from extractor import clean_recipient_name, extract_payment_date, extract_recipient, looks_like_recipient
+from extractor import clean_recipient_name, extract_amount, extract_payment_date, extract_recipient, looks_like_recipient
 
 
 class PaymentDateExtractionTests(unittest.TestCase):
@@ -21,6 +21,31 @@ class PaymentDateExtractionTests(unittest.TestCase):
         )
 
         self.assertEqual(extract_payment_date(text), "03.09.2026")
+
+
+class AmountExtractionTests(unittest.TestCase):
+    def test_uses_total_instead_of_vat_when_pdf_text_order_is_mixed(self) -> None:
+        lines = [
+            "Сумма",
+            "Плательщик",
+            "Получатель",
+            "Оплата по счету № 465. Сумма 4726-",
+            "00 В т.ч. НДС (5%) 225-05",
+            "Назначение платежа",
+            "4726-00",
+        ]
+
+        self.assertEqual(extract_amount(lines, "\n".join(lines)), "4726-00")
+
+    def test_excludes_vat_from_fallback_candidates(self) -> None:
+        lines = [
+            "Плательщик",
+            "Назначение платежа",
+            "В т.ч. НДС (5%) 225-05",
+            "4726-00",
+        ]
+
+        self.assertEqual(extract_amount(lines, "\n".join(lines)), "4726-00")
 
 
 class RecipientExtractionTests(unittest.TestCase):
