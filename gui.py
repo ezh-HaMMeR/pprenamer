@@ -31,7 +31,7 @@ from config import AppSettings, load_settings, save_settings
 from processor import open_folder, process_inputs
 
 
-APP_VERSION = "v2026.12.25"
+APP_VERSION = "v2026.12.25.1"
 APP_DISPLAY_NAME = f"PP Renamer {APP_VERSION}"
 
 
@@ -516,12 +516,6 @@ class MainWindow(QMainWindow):
         if event.type() == event.Type.WindowStateChange:
             if self.isMinimized() and self.settings.minimize_to_tray:
                 self.hide()
-                self.tray.showMessage(
-                    APP_DISPLAY_NAME,
-                    "Программа свернута в трей.",
-                    QSystemTrayIcon.MessageIcon.Information,
-                    2500,
-                )
         super().changeEvent(event)
 
     def closeEvent(self, event: QCloseEvent) -> None:
@@ -532,12 +526,6 @@ class MainWindow(QMainWindow):
         if self.settings.close_to_tray:
             event.ignore()
             self.hide()
-            self.tray.showMessage(
-                APP_DISPLAY_NAME,
-                "Программа продолжает работать в трее. Для выхода используйте меню трея.",
-                QSystemTrayIcon.MessageIcon.Information,
-                3000,
-            )
         else:
             event.accept()
 
