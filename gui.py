@@ -31,7 +31,7 @@ from config import AppSettings, load_settings, save_settings
 from processor import open_folder, process_inputs
 
 
-APP_VERSION = "v2026.10.15"
+APP_VERSION = "v2026.12.25"
 APP_DISPLAY_NAME = f"PP Renamer {APP_VERSION}"
 
 

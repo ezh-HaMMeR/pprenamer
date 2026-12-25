@@ -49,6 +49,17 @@ class AmountExtractionTests(unittest.TestCase):
 
 
 class RecipientExtractionTests(unittest.TestCase):
+    def test_company_name_can_contain_bank_brand(self) -> None:
+        for name in ('ООО "АЛЬФА ПРОЕКТ"', 'ООО "ТОЧКА РОСТА"'):
+            with self.subTest(name=name):
+                lines = ["Получатель", name, "Оплата по договору"]
+                self.assertEqual(extract_recipient(lines, "\n".join(lines)), name)
+
+    def test_bank_names_are_still_excluded(self) -> None:
+        for name in ('АО "АЛЬФА-БАНК"', 'ООО "Банк Точка"', "Альфа", "Точка"):
+            with self.subTest(name=name):
+                self.assertFalse(looks_like_recipient(name))
+
     def test_extracts_recipient_above_label_and_ignores_seal_placeholder(self) -> None:
         lines = [
             "Банк получателя",

@@ -307,20 +307,11 @@ def extract_amount(lines: list[str], text: str) -> str:
 
 
 def is_bank_name(line: str) -> bool:
-    low = line.lower()
-    return any(
-        token in low
-        for token in (
-            "банк",
-            "сбербанк",
-            "тбанк",
-            "точка",
-            "альфа",
-            "втб",
-            "финсервис",
-            "псб",
-            "модульбанк",
-        )
+    low = line.strip().lower()
+    # «Альфа» и «Точка» встречаются и в названиях обычных компаний.
+    # Полные названия банков с этими словами содержат «банк».
+    return low in {"альфа", "точка"} or any(
+        token in low for token in ("банк", "втб", "финсервис", "псб")
     )
 
 
